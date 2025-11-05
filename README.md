@@ -68,7 +68,7 @@ cmake --build . --target install --config Release
 ```
 ### build on Windows (with MSVC 2019)
 ```console
-cmake .. -G "Visual Studio 17 2022" -A x64 -DBOOST_ROOT="{Folder where boost is}" -DCMAKE_INSTALL_PREFIX=../install
+cmake .. -G "Visual Studio 17 2022" -A x64 -DBOOST_ROOT="{Folder where boost is}"  -DOPENSSL_ROOT_DIR="{Openssl Folder}" -DCMAKE_INSTALL_PREFIX=../install
 cmake --build . --target install --config Release
 ```
 
