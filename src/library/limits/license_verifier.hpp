@@ -18,7 +18,7 @@ private:
 
 public:
 	LicenseVerifier(EventRegistry& er);
-	FUNCTION_RETURN verify_signature(const FullLicenseInfo& licInfo);
+	FUNCTION_RETURN verify_signature(const FullLicenseInfo& licInfo, const std::vector<unsigned char>& publicKey = {});
 	FUNCTION_RETURN verify_limits(const FullLicenseInfo& licInfo);
 	LicenseInfo toLicenseInfo(const FullLicenseInfo& fullLicInfo) const;
 	virtual ~LicenseVerifier();

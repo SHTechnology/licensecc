@@ -88,6 +88,8 @@ typedef enum {
 typedef struct {
 	LCC_LICENSE_DATA_TYPE license_data_type;
 	char licenseData[LCC_API_MAX_LICENSE_DATA_LENGTH];
+	unsigned char license_pubkey[512];
+	size_t license_pubkey_len;
 } LicenseLocation;
 
 /**
@@ -129,16 +131,21 @@ typedef struct {
 	 * Eventual expiration date of the software,
 	 * can be '\0' if the software don't expire
 	 * */
+	char start_date[LCC_API_EXPIRY_DATE_SIZE + 1];
 	char expiry_date[LCC_API_EXPIRY_DATE_SIZE + 1];
 	unsigned int days_left;
 	bool has_expiry;
 	bool linked_to_pc;
+	bool has_product;
 	LCC_LICENSE_TYPE license_type;  // Local or Remote
 	/* A string of character inserted into the license understood
 	 * by the calling application.
 	 * '\0' if the application didn't specify one */
 	char proprietary_data[LCC_API_PROPRIETARY_DATA_SIZE + 1];
 	int license_version;  // license file version
+	char client_signature[LCC_API_PROPRIETARY_DATA_SIZE + 1];
+	char license_signature[LCC_API_LICENSE_SIG_LENGTH];
+	char product[LCC_API_LICENSE_SIG_LENGTH];
 } LicenseInfo;
 
 typedef enum { BARE_TO_METAL, VMWARE, VIRTUALBOX, V_XEN, KVM, HV, PARALLELS, V_OTHER } LCC_API_VIRTUALIZATION_DETAIL;
