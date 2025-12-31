@@ -40,7 +40,7 @@ projects/*
 /Pipfile
 /.pydevproject
 
-./build32
-./build64
-./install32
-./install
+build32/*
+build64/*
+install32/*
+install/*
