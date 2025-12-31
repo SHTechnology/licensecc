@@ -38,3 +38,9 @@ projects/*
 /CMakeSettings.json
 /.venv/
 /Pipfile
+/.pydevproject
+
+./build32
+./build64
+./install32
+./install
