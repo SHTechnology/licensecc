@@ -93,7 +93,9 @@ LCC_EVENT_TYPE acquire_license(const CallerInformations* callerInformation, cons
 			if (callerInformation != nullptr) {
 				full_lic_info_it->m_magic = callerInformation->magic;
 			}
-			const FUNCTION_RETURN signatureValid = verifier.verify_signature(*full_lic_info_it);
+			std::vector<unsigned char> publicKey(licenseLocation->license_pubkey,
+												 licenseLocation->license_pubkey + licenseLocation->license_pubkey_len);
+			const FUNCTION_RETURN signatureValid = verifier.verify_signature(*full_lic_info_it, publicKey);
 			LicenseInfo licInfo = verifier.toLicenseInfo(*full_lic_info_it);
 			if (signatureValid == FUNC_RET_OK) {
 				if (verifier.verify_limits(*full_lic_info_it) == FUNC_RET_OK) {

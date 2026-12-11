@@ -20,10 +20,19 @@ LicenseVerifier::LicenseVerifier(EventRegistry& er) : m_event_registry(er) {}
 
 LicenseVerifier::~LicenseVerifier() {}
 
-FUNCTION_RETURN LicenseVerifier::verify_signature(const FullLicenseInfo& licInfo) {
+FUNCTION_RETURN LicenseVerifier::verify_signature(const FullLicenseInfo& licInfo,
+												  const std::vector<unsigned char>& publicKey) {
 	const string licInfoData(licInfo.printForSign());
 
-	FUNCTION_RETURN ret = license::os::verify_signature(licInfoData, licInfo.license_signature);
+	FUNCTION_RETURN ret;
+	if (publicKey.empty())
+	{
+		ret = license::os::verify_signature(licInfoData, licInfo.license_signature);
+	} 
+	else 
+	{
+		ret = license::os::verify_signature(licInfoData, licInfo.license_signature, publicKey);
+	}
 
 	if (ret == FUNC_RET_OK) {
 		m_event_registry.addEvent(SIGNATURE_VERIFIED, licInfo.source);
@@ -65,7 +74,7 @@ FUNCTION_RETURN LicenseVerifier::verify_limits(const FullLicenseInfo& lic_info) 
 }
 
 LicenseInfo LicenseVerifier::toLicenseInfo(const FullLicenseInfo& fullLicInfo) const {
-	LicenseInfo info;
+	LicenseInfo info = {};
 	info.license_type = LCC_LOCAL;
 
 	const auto expiry = fullLicInfo.m_limits.find(PARAM_EXPIRY_DATE);
@@ -81,15 +90,37 @@ LicenseInfo LicenseVerifier::toLicenseInfo(const FullLicenseInfo& fullLicInfo) c
 	}
 
 	const auto start_date = fullLicInfo.m_limits.find(PARAM_BEGIN_DATE);
-	if (start_date != fullLicInfo.m_limits.end()) {
+	if (start_date != fullLicInfo.m_limits.end()) 
+	{
+		// if start date is in the future the license is not valid
+		mstrlcpy(info.start_date, start_date->second.c_str(), sizeof(info.start_date));
 	}
 
 	const auto client_sig = fullLicInfo.m_limits.find(PARAM_CLIENT_SIGNATURE);
 	info.linked_to_pc = (client_sig != fullLicInfo.m_limits.end());
-
+	if (client_sig != fullLicInfo.m_limits.end()) {
+		// if start date is in the future the license is not valid
+		mstrlcpy(info.client_signature, client_sig->second.c_str(), sizeof(info.client_signature));
+	}
 	const auto proprietary_data = fullLicInfo.m_limits.find(PARAM_EXTRA_DATA);
 	if (proprietary_data != fullLicInfo.m_limits.end()) {
 		mstrlcpy(info.proprietary_data, proprietary_data->second.c_str(), sizeof(info.proprietary_data));
+	}
+	const auto sig_data = fullLicInfo.m_limits.find(LICENSE_SIGNATURE);
+	if (sig_data != fullLicInfo.m_limits.end()) {
+		mstrlcpy(info.license_signature, sig_data->second.c_str(), sizeof(info.license_signature));
+	}
+	const auto product = fullLicInfo.m_limits.find(PARAM_PRODUCT);
+	 
+	if (product != fullLicInfo.m_limits.end()) 
+	{
+		info.has_product = true;
+		mstrlcpy(info.product, sig_data->second.c_str(), sizeof(info.product));
+	}
+	else
+	{
+		info.has_product = false;
+		mstrlcpy(info.product, "", sizeof(info.product));
 	}
 	return info;
 }

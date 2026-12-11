@@ -42,8 +42,10 @@ target_include_directories(licensecc_static
 )
 
 add_library(licensecc::licensecc_static ALIAS licensecc_static)
+# install(TARGETS licensecc_static EXPORT licensecc
+# 	ARCHIVE DESTINATION ${main_lib_dest}/${LCC_PROJECT_NAME})
 install(TARGETS licensecc_static EXPORT licensecc
-	ARCHIVE DESTINATION ${main_lib_dest}/${LCC_PROJECT_NAME})
-	
+	ARCHIVE DESTINATION ${main_lib_dest}/${LCC_PROJECT_NAME}/$<CONFIG> CONFIGURATIONS Debug Release)
+
 install(EXPORT licensecc NAMESPACE licensecc:: DESTINATION  ${main_lib_dest}/${LCC_PROJECT_NAME}/cmake)
 export(EXPORT licensecc NAMESPACE licensecc:: FILE ${CMAKE_BINARY_DIR}/${PROJECT_NAME}.cmake)

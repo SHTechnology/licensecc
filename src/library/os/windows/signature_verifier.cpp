@@ -105,7 +105,7 @@ static FUNCTION_RETURN read_integer(uint8_t*& ptr, BYTE* location, const size_t 
 	return FUNC_RET_OK;
 }
 
-static FUNCTION_RETURN readPublicKey(const BCRYPT_ALG_HANDLE sig_alg, BCRYPT_KEY_HANDLE* hKey) {
+static FUNCTION_RETURN readPublicKey(const BCRYPT_ALG_HANDLE sig_alg, BCRYPT_KEY_HANDLE* hKey,const std::vector<unsigned char>& public_key) {
 	FUNCTION_RETURN result = FUNC_RET_ERROR;
 	DWORD status;
 	PUBKEY_BLOB pubk;
@@ -116,7 +116,7 @@ static FUNCTION_RETURN readPublicKey(const BCRYPT_ALG_HANDLE sig_alg, BCRYPT_KEY
 	pubk.rsakey.cbPrime1 = 0;
 	pubk.rsakey.cbPrime2 = 0;
 	uint8_t pubKey[] = PUBLIC_KEY;
-	uint8_t* pub_key_idx = &pubKey[0];
+	uint8_t* pub_key_idx = (public_key.size() > 0 ? const_cast<uint8_t*>(public_key.data()) :& pubKey[0]);
 	read_sequence(pub_key_idx);
 	read_integer(pub_key_idx, (BYTE*)&pubk.modulus, sizeof(pubk.modulus));
 	read_integer(pub_key_idx, (BYTE*)&pubk.pkExp, sizeof(pubk.pkExp));
@@ -131,7 +131,7 @@ static FUNCTION_RETURN readPublicKey(const BCRYPT_ALG_HANDLE sig_alg, BCRYPT_KEY
 	return result;
 }
 
-static FUNCTION_RETURN verifyHash(const PBYTE pbHash, const DWORD hashDataLenght, const string& signatureBuffer) {
+static FUNCTION_RETURN verifyHash(const PBYTE pbHash, const DWORD hashDataLenght, const string& signatureBuffer,const std::vector<unsigned char>& public_key) {
 	BCRYPT_KEY_HANDLE phKey = nullptr;
 	DWORD status;
 	FUNCTION_RETURN result = FUNC_RET_ERROR;
@@ -143,7 +143,7 @@ static FUNCTION_RETURN verifyHash(const PBYTE pbHash, const DWORD hashDataLenght
 	BYTE* sigBlob = &signatureBlob[0];
 
 	if (NT_SUCCESS(status = BCryptOpenAlgorithmProvider(&hSignAlg, BCRYPT_RSA_ALGORITHM, NULL, 0))) {
-		if ((result = readPublicKey(hSignAlg, &phKey)) == FUNC_RET_OK) {
+		if ((result = readPublicKey(hSignAlg, &phKey, public_key)) == FUNC_RET_OK) {
 			BCRYPT_PKCS1_PADDING_INFO paddingInfo;
 			ZeroMemory(&paddingInfo, sizeof(paddingInfo));
 			paddingInfo.pszAlgId = BCRYPT_SHA256_ALGORITHM;
@@ -179,7 +179,14 @@ static FUNCTION_RETURN verifyHash(const PBYTE pbHash, const DWORD hashDataLenght
 	return result;
 }
 
-FUNCTION_RETURN verify_signature(const std::string& stringToVerify, const std::string& signatureB64) {
+FUNCTION_RETURN verify_signature(const std::string& stringToVerify, const std::string& signatureB64)
+{
+	const unsigned char pubKey[] = PUBLIC_KEY;
+	return verify_signature(stringToVerify, signatureB64, std::vector<unsigned char>(pubKey, pubKey + sizeof(pubKey)));
+}
+FUNCTION_RETURN verify_signature(const std::string& stringToVerify, const std::string& signatureB64,
+								 const std::vector<unsigned char>& public_key) 
+{
 	BCRYPT_HASH_HANDLE hHash = nullptr;
 	PBYTE pbHashObject = nullptr, pbHashData = nullptr;
 
@@ -204,7 +211,7 @@ FUNCTION_RETURN verify_signature(const std::string& stringToVerify, const std::s
 		if (NULL != pbHashObject && nullptr != pbHashData) {
 			if (NT_SUCCESS(status = BCryptCreateHash(hash_alg, &hHash, pbHashObject, cbHashObject, NULL, 0, 0))) {
 				if (NT_SUCCESS(status = hashData(hHash, stringToVerify, pbHashData, cbHashDataLenght))) {
-					result = verifyHash(pbHashData, cbHashDataLenght, signatureB64);
+					result = verifyHash(pbHashData, cbHashDataLenght, signatureB64, public_key);
 				} else {
 					result = FUNC_RET_NOT_AVAIL;
 #ifndef NDEBUG
