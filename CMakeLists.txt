@@ -28,7 +28,12 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 SET(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake/")
 
 #find lccgen executable or build it.
-find_package(lccgen REQUIRED) 
+#SHLicense: licensecc 只在 project_initialize 里用到 lccgen（生成工程密钥对）。
+#客户端 SDK 用法下公钥由 sh_license_keygen 从既有 public_key.pem 生成，不需要 lccgen，
+#此时由上层置 LCC_SKIP_LCCGEN=ON 跳过依赖。
+IF(NOT TARGET license_generator::lccgen AND NOT LCC_SKIP_LCCGEN)
+	find_package(lccgen REQUIRED) 
+ENDIF(NOT TARGET license_generator::lccgen AND NOT LCC_SKIP_LCCGEN)
 
 #In case the build system doesn't support binfmt misc
 IF( ( CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" ) AND CMAKE_CROSSCOMPILING AND NOT DEFINED CMAKE_CROSSCOMPILING_EMULATOR )
@@ -111,11 +116,15 @@ set(LCC_INCLUDE_DIR "${LCC_PROJECTS_BASE_DIR}/${LCC_PROJECT_NAME}/include/${PROJ
 set(LCC_PROJECT_PUBLIC_KEY "${LCC_INCLUDE_DIR}/public_key.h" )
 set(LCC_PROJECT_PRIVATE_KEY "${LCC_PROJECTS_BASE_DIR}/${LCC_PROJECT_NAME}/private_key.rsa" )
 
-add_custom_target(project_initialize
-  COMMAND license_generator::lccgen project initialize -t "${PROJECT_SOURCE_DIR}/src/templates" -n "${LCC_PROJECT_NAME}" -p "${LCC_PROJECTS_BASE_DIR}"
-  COMMENT "generating ${LCC_PROJECT_PUBLIC_KEY} and ${LCC_PROJECT_PRIVATE_KEY} if they don't already exist"
-  USES_TERMINAL
-)
+#SHLicense: 上层可能已经自己定义了 project_initialize（本 SDK 用 sh_license_keygen 实现），
+#此时复用上层定义，避免 target 重名。
+IF(NOT TARGET project_initialize)
+	add_custom_target(project_initialize
+	  COMMAND license_generator::lccgen project init -n "${LCC_PROJECT_NAME}" -p "${LCC_PROJECTS_BASE_DIR}"
+	  COMMENT "generating ${LCC_PROJECT_PUBLIC_KEY} and ${LCC_PROJECT_PRIVATE_KEY} if they don't already exist"
+	  USES_TERMINAL
+	)
+ENDIF(NOT TARGET project_initialize)
 
 include_directories( ${LCC_INCLUDE_DIR} "${CMAKE_CURRENT_SOURCE_DIR}/include" )
 
@@ -148,12 +157,15 @@ find_package(Boost COMPONENTS unit_test_framework system filesystem)
 #if boost is found enable tests
 IF(Boost_FOUND)
 	INCLUDE(CTest)
-	IF(BUILD_TESTING)
+	#SHLicense: vendored 时去掉了上游 test 目录，加 EXISTS 保护，避免 BUILD_TESTING=ON 时配置失败
+	IF(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
 		SET(BUILDNAME "${BUILDNAME}" CACHE STRING "Name of build on the dashboard")
 		MARK_AS_ADVANCED(BUILDNAME)
 		add_subdirectory(test)
-	ENDIF(BUILD_TESTING)
-	add_subdirectory("src/inspector")
+	ENDIF(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/test")
+	IF(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/inspector")
+		add_subdirectory("src/inspector")
+	ENDIF(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/inspector")
 ELSE(Boost_FOUND)
 	message(WARNING "Boost not found, disabling tests")
 ENDIF(Boost_FOUND)

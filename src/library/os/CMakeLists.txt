@@ -1,5 +1,14 @@
 IF(UNIX OR OPENSSL_FOUND)
-	IF(UNIX)
+	IF(APPLE)
+		add_library(os OBJECT
+		    openssl/signature_verifier.cpp
+            execution_environment_common.cpp
+		    apple/execution_environment.cpp
+		    apple/cpu_info.cpp
+		    apple/dmi_info.cpp
+		    apple/network.cpp
+		    apple/os_apple.cpp)
+	ELSEIF(UNIX)
 		add_library(os OBJECT
 		    openssl/signature_verifier.cpp
             execution_environment_common.cpp

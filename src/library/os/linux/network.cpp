@@ -25,6 +25,7 @@
 #include <netpacket/packet.h>
 #include <stdio.h>
 #include <unordered_map>
+#include <algorithm>
 #include <string.h>
 #include <memory.h>
 
@@ -101,7 +102,6 @@ FUNCTION_RETURN getAdapterInfos(vector<OsAdapterInfo> &adapterInfos) {
 	}
 	freeifaddrs(ifaddr);
 
-	// FIXME sort by eth , enps, wlan
 	if (adapterByName.size() == 0) {
 		f_return = FUNC_RET_NOT_AVAIL;
 	} else {
@@ -110,6 +110,20 @@ FUNCTION_RETURN getAdapterInfos(vector<OsAdapterInfo> &adapterInfos) {
 		for (auto &it : adapterByName) {
 			adapterInfos.push_back(it.second);
 		}
+		// 顺序必须确定：generate_pc_id 取第一个可用标识，
+		// 顺序不稳定会导致同一台机器每次生成的 hwid 不同。
+		std::sort(adapterInfos.begin(), adapterInfos.end(), [](const OsAdapterInfo &lhs, const OsAdapterInfo &rhs) {
+			const string lname(lhs.description);
+			const string rname(rhs.description);
+			const bool l_physical = lname.compare(0, 3, "eth") == 0 || lname.compare(0, 2, "en") == 0 ||
+								   lname.compare(0, 4, "wlan") == 0 || lname.compare(0, 3, "wlp") == 0;
+			const bool r_physical = rname.compare(0, 3, "eth") == 0 || rname.compare(0, 2, "en") == 0 ||
+								   rname.compare(0, 4, "wlan") == 0 || rname.compare(0, 3, "wlp") == 0;
+			if (l_physical != r_physical) {
+				return l_physical;
+			}
+			return lname < rname;
+		});
 	}
 	return f_return;
 }
